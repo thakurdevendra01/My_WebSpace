@@ -1,0 +1,1232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>My WebSpace</title>
+<meta name="description" content="My WebSpace – an Android-style launcher for all of your websites.">
+<meta name="theme-color" content="#101015">
+<meta name="color-scheme" content="light dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="My WebSpace">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
+<style>
+/* ============ Base & theme tokens ============ */
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+:root{
+  --accent:#4f6bff;--accent-soft:rgba(79,107,255,.18);--accent-ink:#fff;
+  --bg:#f4f5fb;--surface:#fff;--surface-2:#eef0f8;--text:#16161d;--muted:#6b6f80;
+  --outline:rgba(20,20,40,.1);--outline-2:rgba(20,20,40,.22);
+  --shadow:0 10px 30px rgba(20,20,60,.18);--danger:#e5484d;
+  --isz:62px;--cols:4;--ir:24%;
+  --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);
+  --sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);
+}
+:root[data-theme=dark]{
+  --bg:#101015;--surface:#1d1d26;--surface-2:#292935;--text:#f1f1f7;--muted:#9a9db0;
+  --outline:rgba(255,255,255,.1);--outline-2:rgba(255,255,255,.24);--shadow:0 10px 30px rgba(0,0,0,.55);
+  --accent-soft:rgba(130,150,255,.24);
+}
+html,body{height:100%}
+body{font-family:'Outfit',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:#0b0b12;color:var(--text);
+  -webkit-font-smoothing:antialiased;overflow:hidden;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+body::before{content:"";position:fixed;inset:0;z-index:-1;
+  background:radial-gradient(600px 400px at 15% 20%,rgba(90,70,220,.35),transparent 70%),
+             radial-gradient(700px 500px at 85% 80%,rgba(20,150,200,.28),transparent 70%),#0b0b12}
+#device{height:100%;display:grid;place-items:center}
+
+/* ============ App shell ============ */
+#app{--on-wall:#fff;--on-wall-2:rgba(255,255,255,.76);--glass:rgba(255,255,255,.16);--glass-b:rgba(255,255,255,.24);
+  position:relative;width:100%;height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direction:column;
+  background:var(--bg);color:var(--text);padding-top:var(--sat)}
+#app[data-tone=light]{--on-wall:#16161d;--on-wall-2:rgba(22,22,29,.66);--glass:rgba(255,255,255,.62);--glass-b:rgba(255,255,255,.8)}
+#app[data-tone=dark] .lbl{text-shadow:0 1px 3px rgba(0,0,0,.45)}
+#wall{position:absolute;inset:0;transition:background .4s}
+#scrim{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(0,0,0,.2),transparent 28%,transparent 62%,rgba(0,0,0,.22))}
+#app[data-tone=light] #scrim{background:linear-gradient(180deg,rgba(255,255,255,.25),transparent 30%,transparent 65%,rgba(255,255,255,.2))}
+@media (min-width:900px) and (min-height:620px){
+  body[data-layout=phone] #app{width:min(410px,100%);height:min(880px,calc(100dvh - 40px));border-radius:46px;
+    box-shadow:0 0 0 10px #15151c,0 0 0 12px #30303d,0 40px 110px rgba(0,0,0,.65);padding-top:0}
+}
+
+/* status bar */
+#sbar{position:relative;z-index:6;height:30px;flex:none;display:flex;align-items:center;justify-content:space-between;
+  padding:0 22px;font-size:13px;font-weight:600;color:var(--on-wall);letter-spacing:.2px}
+#sbar .r{display:flex;align-items:center;gap:7px;font-size:12px}
+#sbar .bat{display:flex;align-items:center;gap:4px}
+#app[data-sysbars=off] #sbar,#app[data-sysbars=off] #gesture{display:none}
+
+/* screens */
+#screens{position:relative;flex:1;min-height:0;z-index:2}
+.screen{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;
+  padding:6px calc(16px + var(--sal)) 110px calc(16px + var(--sal));display:none;scrollbar-width:none}
+.screen::-webkit-scrollbar{display:none}
+.screen.active{display:block;animation:enter .32s cubic-bezier(.2,.8,.2,1)}
+@keyframes enter{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
+.inner{max-width:1100px;margin:0 auto}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:6px 4px 14px;color:var(--on-wall)}
+.hi{font-size:15px;font-weight:500;color:var(--on-wall-2)}
+.clock{font-size:46px;font-weight:300;line-height:1.05;letter-spacing:-1px;margin-top:2px}
+.date{font-size:14.5px;font-weight:400;color:var(--on-wall-2);margin-top:2px}
+.avatar{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-weight:600;font-size:18px;color:#fff;
+  background:linear-gradient(145deg,var(--accent),#a04bf0);box-shadow:0 4px 14px rgba(0,0,0,.28);border:2px solid var(--glass-b);flex:none}
+.search{display:flex;align-items:center;gap:12px;height:54px;border-radius:27px;padding:0 10px 0 20px;color:var(--on-wall);
+  background:var(--glass);border:1px solid var(--glass-b);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  box-shadow:0 6px 20px rgba(0,0,0,.12)}
+.search input{flex:1;min-width:0;background:none;border:0;outline:0;font-size:16px;color:var(--on-wall);-webkit-appearance:none;appearance:none}
+.search input::placeholder{color:var(--on-wall-2)}
+.search input::-webkit-search-cancel-button{display:none}
+.search:focus-within{box-shadow:0 0 0 2px var(--accent),0 6px 20px rgba(0,0,0,.12)}
+.search .x{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:var(--on-wall)}
+.hscroll{display:flex;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity}
+.hscroll::-webkit-scrollbar{display:none}
+.chips{gap:8px;padding:14px 2px 2px}
+.chip{flex:none;height:36px;padding:0 15px;border-radius:18px;font-size:14px;font-weight:500;color:var(--on-wall);
+  background:var(--glass);border:1px solid var(--glass-b);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);display:flex;align-items:center;gap:7px;scroll-snap-align:start}
+.chip.on{background:var(--accent);border-color:transparent;color:#fff}
+.sec{display:flex;align-items:center;justify-content:space-between;color:var(--on-wall);margin:20px 6px 10px;font-weight:600;font-size:15.5px}
+.sec small{font-weight:500;font-size:13px;color:var(--on-wall-2)}
+.sec button{font-size:13px;font-weight:500;color:var(--on-wall);padding:6px 12px;border-radius:14px;background:var(--glass);border:1px solid var(--glass-b)}
+.card{background:var(--glass);border:1px solid var(--glass-b);border-radius:28px;padding:12px 6px 8px;backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.ptitle{padding:8px 6px 14px;color:var(--on-wall)}
+.ptitle h1{font-size:30px;font-weight:600;letter-spacing:-.4px}
+.ptitle p{font-size:14px;color:var(--on-wall-2);margin-top:2px}
+
+/* ============ App icons ============ */
+.grid{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:14px 2px}
+.hrow{display:flex;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity}
+.hrow::-webkit-scrollbar{display:none}
+.hrow .app{flex:0 0 calc(100% / var(--cols));scroll-snap-align:start}
+.app{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;padding:7px 2px 6px;border-radius:18px;color:var(--on-wall);
+  text-align:center;position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:background .15s}
+.app:active{background:rgba(255,255,255,.14)}
+.iw{position:relative;width:min(var(--isz),100%);aspect-ratio:1}
+.icon{width:100%;height:100%;border-radius:var(--ir);display:grid;place-items:center;color:#fff;overflow:hidden;position:relative;
+  container-type:inline-size;box-shadow:0 7px 16px rgba(0,0,0,.26),inset 0 1px 0 rgba(255,255,255,.4);
+  transition:transform .2s cubic-bezier(.3,1.5,.5,1),box-shadow .2s}
+.icon i{font-size:calc(var(--isz)*.44);font-size:44cqw}
+.icon .ltr{font-family:'Outfit',sans-serif;font-weight:600;font-size:calc(var(--isz)*.42);font-size:40cqw;letter-spacing:-.5px}
+.icon img{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.icon.fav{background:#fff}
+.icon.fav img{width:58%;height:58%;object-fit:contain}
+.icon::after{content:"";position:absolute;inset:0;border-radius:inherit;background:linear-gradient(160deg,rgba(255,255,255,.28),transparent 45%);pointer-events:none}
+.lbl{font-size:12.5px;font-weight:500;line-height:1.2;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px}
+.sub{font-size:10.5px;color:var(--on-wall-2);margin-top:-4px;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (hover:hover){.app:hover .icon{transform:translateY(-4px) scale(1.07);box-shadow:0 14px 26px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.4)}.app:hover{background:rgba(255,255,255,.1)}}
+.app:active .icon{transform:scale(.88)}
+.app.launching .icon{animation:launch .5s cubic-bezier(.2,.8,.2,1)}
+@keyframes launch{0%{transform:scale(1)}35%{transform:scale(1.22);box-shadow:0 0 0 10px rgba(255,255,255,.28),0 14px 28px rgba(0,0,0,.35)}100%{transform:scale(1)}}
+.star{position:absolute;right:-5px;bottom:-5px;width:20px;height:20px;border-radius:50%;background:#ffb703;color:#fff;font-size:10px;
+  display:grid;place-items:center;border:2px solid rgba(255,255,255,.9);box-shadow:0 2px 6px rgba(0,0,0,.3)}
+.badge{display:none;position:absolute;left:-6px;top:-6px;width:24px;height:24px;border-radius:50%;background:var(--danger);color:#fff;font-size:11px;
+  place-items:center;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35);z-index:2}
+.editing .grid .badge{display:grid}
+.editing .grid .app{touch-action:none;cursor:grab;animation:jiggle .28s ease-in-out infinite alternate}
+.editing .grid .app:nth-child(2n){animation-delay:-.14s}.editing .grid .app:nth-child(3n){animation-delay:-.07s}
+@keyframes jiggle{from{rotate:-1.8deg}to{rotate:1.8deg}}
+.app.dragging{opacity:.22}
+.app.ghost{position:fixed!important;z-index:200;pointer-events:none;margin:0;animation:none!important;opacity:1;rotate:0deg;background:none}
+.app.ghost .icon{transform:scale(1.18);box-shadow:0 18px 34px rgba(0,0,0,.45)}
+.hint{margin:0 6px 8px;font-size:12.5px;color:var(--on-wall-2)}
+
+/* empty states */
+.empty{text-align:center;color:var(--on-wall);padding:46px 20px 20px}
+.empty .big{width:92px;height:92px;border-radius:30px;margin:0 auto 18px;display:grid;place-items:center;font-size:38px;color:#fff;
+  background:linear-gradient(145deg,var(--accent),#a04bf0);box-shadow:0 14px 30px rgba(0,0,0,.3)}
+.empty h3{font-size:21px;font-weight:600}
+.empty p{font-size:14.5px;color:var(--on-wall-2);margin:6px auto 18px;max-width:300px;line-height:1.45}
+.mini-empty{padding:24px;text-align:center;color:var(--on-wall-2);font-size:14px}
+
+/* folders */
+.fgrid{display:grid;grid-template-columns:repeat(var(--fcols,3),minmax(0,1fr));gap:18px 12px}
+.folder{display:flex;flex-direction:column;align-items:center;gap:8px;color:var(--on-wall);width:100%;text-align:center}
+.fbox{width:100%;aspect-ratio:1;border-radius:28px;padding:13%;background:var(--glass);border:1px solid var(--glass-b);position:relative;
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);box-shadow:inset 0 0 0 2px var(--fc,transparent),0 8px 22px rgba(0,0,0,.14);
+  display:grid;grid-template-columns:1fr 1fr;gap:9%;align-content:center;transition:transform .2s cubic-bezier(.3,1.5,.5,1)}
+.fbox .iw{width:100%}
+.fbox .icon{box-shadow:0 3px 7px rgba(0,0,0,.25)}
+.fbox .icon i{font-size:40cqw}
+.fbox.none{display:grid;place-items:center;font-size:34px;color:var(--on-wall-2)}
+.fbox.add{border-style:dashed;box-shadow:none;display:grid;place-items:center;font-size:30px}
+.folder:active .fbox{transform:scale(.93)}
+@media (hover:hover){.folder:hover .fbox{transform:translateY(-3px) scale(1.04)}}
+.folder b{font-size:14px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.folder small{font-size:12px;color:var(--on-wall-2);margin-top:-6px}
+.catpage{position:absolute;inset:0;z-index:8;overflow-y:auto;overscroll-behavior:contain;padding:8px calc(16px + var(--sal)) 110px;
+  background:rgba(0,0,0,.0);backdrop-filter:blur(26px) saturate(1.2);-webkit-backdrop-filter:blur(26px) saturate(1.2);
+  transform:translateX(100%);transition:transform .32s cubic-bezier(.2,.9,.25,1);scrollbar-width:none;color:var(--on-wall)}
+#app[data-tone=dark] .catpage{background:rgba(10,10,18,.55)}
+#app[data-tone=light] .catpage{background:rgba(255,255,255,.55)}
+.catpage.show{transform:none}
+.cbar{display:flex;align-items:center;gap:6px;padding:6px 0 12px}
+.cbar h2{flex:1;font-size:24px;font-weight:600;display:flex;align-items:center;gap:10px;min-width:0}
+.cbar h2 span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ibtn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:17px;color:var(--on-wall);flex:none}
+.ibtn:hover{background:var(--glass)}
+
+/* FAB */
+#fab,#done{position:absolute;right:calc(18px + var(--sar));bottom:18px;z-index:7;color:#fff;background:var(--accent);box-shadow:0 10px 24px rgba(0,0,0,.35),0 0 0 1px rgba(255,255,255,.12) inset;
+  transition:transform .2s cubic-bezier(.3,1.5,.5,1),opacity .2s}
+#fab{width:62px;height:62px;border-radius:21px;font-size:24px;display:grid;place-items:center}
+#fab:active,#done:active{transform:scale(.9)}
+#fab:hover{transform:scale(1.06) rotate(90deg)}
+#done{height:54px;padding:0 22px;border-radius:27px;font-weight:600;display:flex;align-items:center;gap:9px;font-size:16px}
+.editing #fab{display:none}
+body[data-tab=set] #fab{display:none}
+.catopen #fab{z-index:9}
+
+/* pull to refresh */
+#ptr{position:absolute;left:50%;top:0;z-index:9;width:42px;height:42px;margin-left:-21px;border-radius:50%;background:var(--surface);color:var(--accent);
+  display:grid;place-items:center;box-shadow:var(--shadow);transform:translateY(-60px);opacity:0;pointer-events:none}
+#ptr.spin i{animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* bottom navigation + gesture bar */
+#nav{position:relative;z-index:10;flex:none;display:flex;justify-content:space-around;padding:10px 8px 4px;background:var(--surface);border-radius:26px 26px 0 0;
+  box-shadow:0 -6px 24px rgba(0,0,0,.18)}
+#nav button{flex:1;max-width:150px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;font-weight:500;color:var(--muted);padding:2px 0;border-radius:16px}
+#nav .pill{width:64px;height:32px;border-radius:16px;display:grid;place-items:center;font-size:17px;transition:background .25s,width .25s}
+#nav button[aria-selected=true]{color:var(--text);font-weight:600}
+#nav button[aria-selected=true] .pill{background:var(--accent-soft);color:var(--accent)}
+#gesture{background:var(--surface);flex:none;display:flex;justify-content:center;padding:6px 0 7px;z-index:10;position:relative}
+#gesture i{width:118px;height:4.5px;border-radius:3px;background:var(--text);opacity:.55;display:block}
+#navwrap{position:relative;z-index:10;flex:none;background:var(--surface);padding-bottom:var(--sab)}
+@media (min-width:900px) and (min-height:620px){body[data-layout=phone] #navwrap{padding-bottom:0}}
+#navwrap #nav{box-shadow:none;border-radius:0}
+#navwrap{border-radius:26px 26px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.18)}
+#app[data-sysbars=off] #navwrap{padding-bottom:calc(var(--sab) + 6px)}
+
+/* ripple */
+.rip{position:relative;overflow:hidden}
+.ripple{position:absolute;border-radius:50%;background:currentColor;opacity:.22;transform:scale(0);animation:rip .55s ease-out forwards;pointer-events:none}
+@keyframes rip{to{transform:scale(1);opacity:0}}
+
+/* sheet / dialog / toast */
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.5);opacity:0;transition:opacity .28s;z-index:50}
+.scrim.show{opacity:1}
+.sheet{position:absolute;left:0;right:0;bottom:0;margin:0 auto;max-width:640px;max-height:92%;z-index:51;display:flex;flex-direction:column;
+  background:var(--surface);color:var(--text);border-radius:30px 30px 0 0;transform:translateY(105%);transition:transform .34s cubic-bezier(.2,.9,.25,1);
+  padding-bottom:var(--sab);box-shadow:0 -10px 40px rgba(0,0,0,.35)}
+.sheet.show{transform:none}
+.grab{touch-action:none;cursor:grab;flex:none;padding-bottom:6px}
+.handle{width:38px;height:4px;border-radius:2px;background:var(--outline-2);margin:10px auto 10px}
+.stitle{font-size:20px;font-weight:600;padding:0 22px 4px}
+.sform{display:flex;flex-direction:column;min-height:0;flex:1}
+.sscroll{overflow-y:auto;flex:1;padding:6px 22px 12px;overscroll-behavior:contain}
+.sfoot{display:flex;gap:10px;justify-content:flex-end;padding:12px 22px 16px;border-top:1px solid var(--outline);flex:none}
+.btn{height:46px;padding:0 24px;border-radius:23px;font-weight:600;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:transform .15s}
+.btn:active{transform:scale(.95)}
+.btn.fill{background:var(--accent);color:#fff}
+.btn.tonal{background:var(--accent-soft);color:var(--accent)}
+.btn.text{color:var(--accent)}
+.btn.danger{background:var(--danger);color:#fff}
+.btn.block{width:100%}
+.field{margin:12px 0 4px}
+.field>label,.flabel{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-bottom:6px;letter-spacing:.2px}
+.tin,.field input,.field textarea,.field select{width:100%;background:var(--surface-2);border:1.5px solid transparent;border-radius:14px;padding:13px 15px;font-size:16px;outline:0;color:var(--text);transition:border-color .15s}
+.field textarea{resize:none;min-height:66px}
+.tin:focus,.field input:focus,.field textarea:focus,.field select:focus{border-color:var(--accent)}
+.field select{appearance:none;-webkit-appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);
+  background-position:calc(100% - 22px) 52%,calc(100% - 16px) 52%;background-size:6px 6px;background-repeat:no-repeat;padding-right:40px}
+.err{color:var(--danger);font-size:12.5px;margin-top:5px;min-height:0}
+.err:empty{display:none}
+.pvrow{display:flex;align-items:center;gap:16px;padding:6px 0 4px}
+.pvrow .iw{--isz:70px;width:70px;flex:none}
+.pvrow p{font-size:13px;color:var(--muted);line-height:1.4}
+.seg{display:flex;background:var(--surface-2);border-radius:14px;padding:4px;gap:4px;width:100%}
+.seg button{flex:1;height:38px;border-radius:11px;font-size:13.5px;font-weight:500;color:var(--muted);display:flex;align-items:center;justify-content:center;gap:6px;transition:background .2s,color .2s}
+.seg button.on{background:var(--surface);color:var(--text);box-shadow:0 1px 5px rgba(0,0,0,.2);font-weight:600}
+:root[data-theme=dark] .seg button.on{background:var(--accent);color:#fff}
+.swatches{display:flex;flex-wrap:wrap;gap:10px;padding:4px 0}
+.sw{width:32px;height:32px;border-radius:50%;border:2px solid transparent;display:grid;place-items:center;color:#fff;font-size:12px;position:relative;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+.sw.on{border-color:var(--text)}
+.sw.on::after{content:"\f00c";font-family:"Font Awesome 6 Free";font-weight:900;font-size:11px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.sw.auto{background:var(--surface-2);color:var(--muted)}.sw.auto.on::after{color:var(--text);text-shadow:none}
+.sw.custom{background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red);overflow:hidden}
+.sw.custom input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.glyphs{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;padding:4px 0}
+.glyphs button{aspect-ratio:1;border-radius:12px;background:var(--surface-2);font-size:16px;color:var(--text);display:grid;place-items:center}
+.glyphs button.on{background:var(--accent);color:#fff}
+.note{font-size:13px;color:var(--muted);line-height:1.45;padding:8px 2px}
+.upl{display:flex;align-items:center;gap:12px;padding:6px 0}
+.mlist{padding:4px 12px 14px;overflow-y:auto}
+.mhead{display:flex;align-items:center;gap:14px;padding:6px 10px 12px}
+.mhead .iw{--isz:54px;width:54px;flex:none}
+.mhead b{display:block;font-size:17px;font-weight:600}.mhead small{color:var(--muted);font-size:13px;word-break:break-all}
+.mitem{display:flex;align-items:center;gap:16px;width:100%;padding:14px 12px;border-radius:16px;font-size:16px;text-align:left}
+.mitem i{width:22px;text-align:center;color:var(--muted);font-size:17px}
+.mitem:hover{background:var(--surface-2)}.mitem.danger,.mitem.danger i{color:var(--danger)}
+.dscrim{position:absolute;inset:0;z-index:70;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:24px;opacity:0;transition:opacity .2s}
+.dscrim.show{opacity:1}
+.dlg{width:100%;max-width:340px;background:var(--surface);color:var(--text);border-radius:28px;padding:24px 22px 16px;transform:scale(.9);transition:transform .25s cubic-bezier(.3,1.4,.5,1);box-shadow:var(--shadow)}
+.dscrim.show .dlg{transform:none}
+.dlg h3{font-size:20px;font-weight:600;margin-bottom:8px}
+.dlg p{font-size:14.5px;line-height:1.5;color:var(--muted)}
+.dact{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px;margin-top:18px}
+.dact .btn{height:42px;padding:0 18px}
+#toast{position:absolute;left:50%;bottom:calc(120px + var(--sab));transform:translate(-50%,24px);opacity:0;pointer-events:none;z-index:90;max-width:calc(100% - 32px);
+  background:#23232d;color:#fff;border-radius:16px;padding:13px 18px;font-size:14.5px;display:flex;align-items:center;gap:16px;box-shadow:0 10px 30px rgba(0,0,0,.4);transition:all .3s cubic-bezier(.2,.9,.25,1)}
+:root[data-theme=dark] #toast{background:#ececf4;color:#16161d}
+#toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#toast button{color:#9fb0ff;font-weight:600;font-size:14.5px;padding:4px 2px}
+:root[data-theme=dark] #toast button{color:#3a52e0}
+
+/* settings */
+.sgroup{margin:0 0 20px}
+.sgroup>h2{font-size:13.5px;font-weight:600;color:var(--on-wall-2);letter-spacing:.5px;text-transform:uppercase;margin:0 10px 8px}
+.scard{background:var(--surface);color:var(--text);border-radius:26px;overflow:hidden;box-shadow:0 6px 22px rgba(0,0,0,.12)}
+:root[data-theme=light] .scard{background:rgba(255,255,255,.92)}
+:root[data-theme=dark] .scard{background:rgba(29,29,38,.92)}
+.srow,.sblock{display:flex;align-items:center;gap:14px;padding:14px 16px;width:100%;text-align:left}
+.srow+.srow,.sblock+.sblock,.srow+.sblock,.sblock+.srow{border-top:1px solid var(--outline)}
+.sblock{flex-direction:column;align-items:stretch;gap:10px}
+.sblock .bh{display:flex;align-items:center;gap:14px}
+.sico{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;color:#fff;font-size:16px;flex:none}
+.stxt{flex:1;min-width:0;display:flex;flex-direction:column}
+.stxt b{font-weight:500;font-size:16px}.stxt small{color:var(--muted);font-size:13px;margin-top:1px}
+.srow.red .stxt b{color:var(--danger)}
+.switch{position:relative;width:52px;height:30px;flex:none}
+.switch input{position:absolute;opacity:0;inset:0;width:100%;height:100%;cursor:pointer;z-index:2;margin:0}
+.switch .knob{position:absolute;inset:0;border-radius:15px;background:var(--surface-2);border:2px solid var(--outline-2);transition:all .25s}
+.switch .knob::after{content:"";position:absolute;left:4px;top:50%;width:16px;height:16px;margin-top:-8px;border-radius:50%;background:var(--muted);transition:all .25s cubic-bezier(.3,1.4,.5,1)}
+.switch input:checked+.knob{background:var(--accent);border-color:var(--accent)}
+.switch input:checked+.knob::after{left:calc(100% - 26px);width:22px;height:22px;margin-top:-11px;background:#fff}
+.switch input:focus-visible+.knob{outline:2px solid var(--accent);outline-offset:2px}
+input[type=range]{width:100%;accent-color:var(--accent);height:28px}
+.walls{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.wall{aspect-ratio:3/4;border-radius:14px;position:relative;overflow:hidden;border:2.5px solid transparent;display:grid;place-items:center;color:#fff;font-size:18px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
+.wall.on{border-color:var(--accent)}
+.wall.on::after{content:"\f058";font-family:"Font Awesome 6 Free";font-weight:900;position:absolute;right:4px;bottom:4px;color:#fff;font-size:17px;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+.wall.up{background:var(--surface-2);color:var(--muted);border:2px dashed var(--outline-2)}
+.wall span{font-size:10.5px;position:absolute;left:6px;top:5px;font-weight:600;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+.about{display:flex;gap:14px;align-items:center;padding:18px 16px}
+.about canvas{width:60px;height:60px;border-radius:18px;flex:none}
+.tips{padding:0 18px 16px 34px;font-size:13.5px;color:var(--muted);line-height:1.65}
+.profile{display:flex;align-items:center;gap:14px;padding:16px}
+.profile .avatar{width:56px;height:56px;font-size:22px}
+.profile input{font-size:19px;font-weight:600;background:none;border:0;outline:0;width:100%;color:var(--text);border-bottom:1.5px solid var(--outline-2);padding:3px 0}
+.profile input:focus{border-color:var(--accent)}
+.profile small{color:var(--muted);font-size:13px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body data-layout="phone" data-tab="home">
+<noscript><p style="color:#fff;padding:24px;font-family:sans-serif">My WebSpace needs JavaScript enabled.</p></noscript>
+<div id="device">
+<div id="app" data-tone="dark" data-sysbars="on">
+  <div id="wall"></div><div id="scrim"></div>
+
+  <header id="sbar" aria-hidden="true">
+    <span id="sb-time">12:00</span>
+    <span class="r"><i class="fa-solid fa-signal"></i><i class="fa-solid fa-wifi"></i><span class="bat">86%<i class="fa-solid fa-battery-three-quarters"></i></span></span>
+  </header>
+
+  <main id="screens">
+    <section class="screen active" id="screen-home" data-tab="home" aria-label="Home">
+      <div class="inner">
+        <div class="top">
+          <div>
+            <div class="hi">Hello, Welcome Back!</div>
+            <div class="clock" id="hclock">--:--</div>
+            <div class="date" id="hdate"></div>
+          </div>
+          <button class="avatar rip" id="btn-profile" type="button" aria-label="Open profile and settings"><span id="avatar-letter">M</span></button>
+        </div>
+        <label class="search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+          <input id="q" type="search" placeholder="Search websites" aria-label="Search websites" autocomplete="off" enterkeyhint="search" spellcheck="false">
+          <button class="x rip" id="q-clear" type="button" hidden aria-label="Clear search"><i class="fa-solid fa-xmark"></i></button>
+        </label>
+        <div class="chips hscroll" id="chips" role="group" aria-label="Filter by category"></div>
+        <div id="home-body"></div>
+      </div>
+    </section>
+
+    <section class="screen" id="screen-fav" data-tab="fav" aria-label="Favorites">
+      <div class="inner">
+        <div class="ptitle"><h1>Favorites</h1><p id="fav-sub"></p></div>
+        <div id="fav-body"></div>
+      </div>
+    </section>
+
+    <section class="screen" id="screen-cat" data-tab="cat" aria-label="Categories">
+      <div class="inner">
+        <div class="ptitle"><h1>Categories</h1><p id="cat-sub"></p></div>
+        <div id="cat-body"></div>
+      </div>
+    </section>
+
+    <section class="screen" id="screen-set" data-tab="set" aria-label="Settings">
+      <div class="inner">
+        <div class="ptitle"><h1>Settings</h1></div>
+        <div id="set-body"></div>
+      </div>
+    </section>
+
+    <section class="catpage" id="catpage" aria-label="Category" hidden></section>
+    <div id="ptr" aria-hidden="true"><i class="fa-solid fa-arrows-rotate"></i></div>
+    <button id="fab" type="button" aria-label="Add website"><i class="fa-solid fa-plus"></i></button>
+    <button id="done" type="button" hidden><i class="fa-solid fa-check"></i>Done</button>
+  </main>
+
+  <div id="navwrap">
+    <nav id="nav" aria-label="Main navigation">
+      <button class="rip" type="button" data-go="home" aria-selected="true"><span class="pill"><i class="fa-solid fa-house"></i></span>Home</button>
+      <button class="rip" type="button" data-go="fav" aria-selected="false"><span class="pill"><i class="fa-solid fa-star"></i></span>Favorites</button>
+      <button class="rip" type="button" data-go="cat" aria-selected="false"><span class="pill"><i class="fa-solid fa-folder-open"></i></span>Categories</button>
+      <button class="rip" type="button" data-go="set" aria-selected="false"><span class="pill"><i class="fa-solid fa-gear"></i></span>Settings</button>
+    </nav>
+    <div id="gesture" aria-hidden="true"><i></i></div>
+  </div>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+</div>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+/* ================================================================
+   Constants
+================================================================ */
+const KEY = 'mywebspace.v1';
+const VERSION = '1.0.0';
+const $  = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const appEl$ = $('#app');
+
+const PALETTE = ['#4f6bff','#7c4dff','#e8457c','#ff5a5f','#f0642b','#f5a30a','#22a35a','#0f9d8a','#12a8c9','#3d5a80','#5b6475'];
+const ACCENTS = ['#4f6bff','#7c4dff','#e8457c','#f0642b','#0f9d8a','#2f9e44','#5b6475'];
+const GLYPHS = ['globe','graduation-cap','book','school','briefcase','chart-line','wallet','credit-card','coins','building','hotel','bed','house','users','user-graduate','calendar-days','list-check','clipboard-list','envelope','comments','cart-shopping','store','music','film','gamepad','camera','newspaper','heart','star','code','cloud','shield-halved','gear','truck','utensils','plane','laptop-code','bullhorn','receipt','file-invoice-dollar','chalkboard-user','hand-holding-heart','bolt','rocket','palette','stethoscope','folder','user'];
+const WALLS = [
+  {id:'aurora',  name:'Aurora',  tone:'dark',  css:'linear-gradient(155deg,#1b2a6b,#3b4cca 45%,#9b59f0)'},
+  {id:'sunset',  name:'Sunset',  tone:'dark',  css:'linear-gradient(160deg,#ff7e5f,#e8457c 55%,#6a2c91)'},
+  {id:'ocean',   name:'Ocean',   tone:'dark',  css:'linear-gradient(160deg,#0f4c75,#1b8ab5 55%,#53d0c6)'},
+  {id:'forest',  name:'Forest',  tone:'dark',  css:'linear-gradient(160deg,#0b3d2e,#1d7a52 55%,#8fcf6b)'},
+  {id:'midnight',name:'Midnight',tone:'dark',  css:'linear-gradient(160deg,#050816,#10153a 60%,#2a1b5e)'},
+  {id:'graphite',name:'Graphite',tone:'dark',  css:'linear-gradient(160deg,#17171f,#2b2d3a 60%,#43465a)'},
+  {id:'candy',   name:'Candy',   tone:'light', css:'linear-gradient(160deg,#ffd1e8,#d6c4ff 55%,#bfe3ff)'},
+  {id:'peach',   name:'Peach',   tone:'light', css:'linear-gradient(160deg,#fff1d6,#ffc9b0 55%,#ff9fb2)'},
+  {id:'mint',    name:'Mint',    tone:'light', css:'linear-gradient(160deg,#e3fff3,#bff0e0 55%,#9fd8ff)'}
+];
+const DEF_WALL = {
+  light:{tone:'light',css:'radial-gradient(900px 520px at 12% 0%,#ffd6f1 0,transparent 60%),radial-gradient(800px 600px at 100% 22%,#c8d7ff 0,transparent 55%),radial-gradient(700px 700px at 45% 100%,#c9f5e4 0,transparent 60%),#eef0fb'},
+  dark:{tone:'dark',css:'radial-gradient(800px 520px at 10% 0%,#3a2a7a 0,transparent 60%),radial-gradient(700px 600px at 100% 30%,#12507a 0,transparent 55%),radial-gradient(700px 700px at 40% 100%,#5a1f5e 0,transparent 60%),#0d0d18'}
+};
+const DEF_CATS = [
+  ['education','Education','graduation-cap','#4f6bff'],['business','Business','briefcase','#0f9d8a'],
+  ['personal','Personal','user','#e8457c'],['finance','Finance','wallet','#22a35a'],
+  ['management','Management','list-check','#f0642b'],['entertainment','Entertainment','film','#7c4dff'],
+  ['other','Other','folder','#5b6475']
+].map(([id,name,icon,color]) => ({id,name,icon,color,builtin:true}));
+const DEF_SET = {appName:'My WebSpace',theme:'system',accent:'#4f6bff',wallpaper:{type:'default'},iconSize:62,cols:'auto',shape:'squircle',showCat:true,sysBars:true,layout:'phone'};
+const TABS = ['home','fav','cat','set'];
+
+/* ================================================================
+   Helpers
+================================================================ */
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in attrs || {}) {
+    const v = attrs[k];
+    if (v == null || v === false) continue;
+    if (k === 'class') e.className = v;
+    else if (k === 'style') e.style.cssText = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat(Infinity)) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(String(c)));
+  return e;
+}
+const ic = (n, x = '') => h('i', {class:`fa-solid fa-${n} ${x}`.trim(), 'aria-hidden':'true'});
+const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-4);
+const isHex = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
+const okImg = d => typeof d === 'string' && d.length < 3000000 && /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(d);
+const hex2rgb = c => { const n = parseInt(c.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+const rgb2hex = (r, g, b) => '#' + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+const mixc = (a, b, t) => { const x = hex2rgb(a), y = hex2rgb(b); return rgb2hex(x[0] + (y[0] - x[0]) * t, x[1] + (y[1] - x[1]) * t, x[2] + (y[2] - x[2]) * t); };
+const grad = c => `linear-gradient(145deg,${mixc(c,'#ffffff',.2)},${c} 55%,${mixc(c,'#000000',.24)})`;
+const hash = s => { let x = 0; for (const ch of String(s)) x = (x * 31 + ch.codePointAt(0)) >>> 0; return x; };
+const autoColor = n => PALETTE[hash(n) % PALETTE.length];
+const initials = n => { const w = String(n).trim().split(/\s+/).filter(Boolean); return ((w.length > 1 ? [...w[0]][0] + [...w[1]][0] : [...(w[0] || '?')].slice(0, 1).join(''))).toUpperCase(); };
+const vib = () => { try { navigator.vibrate && navigator.vibrate(14); } catch {} };
+const hostOf = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
+
+function normalizeUrl(raw) {
+  let v = String(raw || '').trim();
+  if (!v) return {err:'Enter the website URL'};
+  if (/\s/.test(v)) return {err:'The URL cannot contain spaces'};
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(v)) {
+    if (/^[a-z][a-z0-9+.-]*:/i.test(v) && !/^[^/]+:\d+/.test(v)) return {err:'Only http and https links are allowed'};
+    v = 'https://' + v.replace(/^\/\//, '');
+  }
+  let u; try { u = new URL(v); } catch { return {err:'This URL looks invalid'}; }
+  if (!/^https?:$/.test(u.protocol)) return {err:'Only http and https links are allowed'};
+  if (u.username || u.password) return {err:'Remove login details from the URL'};
+  const host = u.hostname;
+  const ok = host === 'localhost' || host.includes(':') || /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || (/^[^.]+(\.[^.]+)+$/.test(host) && !host.endsWith('.'));
+  if (!ok) return {err:'Enter a full domain, e.g. example.com'};
+  return {url:u.href};
+}
+
+/* ================================================================
+   Data layer
+================================================================ */
+function cleanCats(arr) {
+  const out = DEF_CATS.map(c => ({...c}));
+  if (Array.isArray(arr)) for (const c of arr) {
+    if (!c || typeof c !== 'object') continue;
+    const id = String(c.id || '').replace(/[^\w-]/g, '').slice(0, 24);
+    const def = out.find(x => x.id === id);
+    if (def) continue;
+    const name = String(c.name || '').trim().slice(0, 24);
+    if (!id || !name) continue;
+    out.splice(out.length - 1, 0, {id, name, icon:'folder', color:isHex(c.color) ? c.color : '#5b6475', builtin:false});
+  }
+  return out;
+}
+function cleanSite(x, cats) {
+  if (!x || typeof x !== 'object') return null;
+  const n = normalizeUrl(String(x.url || '')); if (n.err) return null;
+  const name = String(x.name || '').trim().slice(0, 40); if (!name) return null;
+  const ik = x.icon && typeof x.icon === 'object' ? x.icon : {};
+  const icon = {kind:['letter','glyph','favicon','image'].includes(ik.kind) ? ik.kind : 'letter',
+    glyph:GLYPHS.includes(ik.glyph) ? ik.glyph : 'globe', color:isHex(ik.color) ? ik.color : '', image:okImg(ik.image) ? ik.image : ''};
+  if (icon.kind === 'image' && !icon.image) icon.kind = 'letter';
+  return {id:String(x.id || '').replace(/[^\w-]/g, '').slice(0, 24) || uid(), name, url:n.url, desc:String(x.desc || '').slice(0, 140),
+    cat:cats.some(c => c.id === x.cat) ? x.cat : 'other', icon, fav:!!x.fav, opened:Number(x.opened) || 0, count:Number(x.count) || 0, added:Number(x.added) || Date.now()};
+}
+function cleanSettings(s) {
+  const o = {...DEF_SET, wallpaper:{type:'default'}};
+  if (!s || typeof s !== 'object') return o;
+  if (typeof s.appName === 'string' && s.appName.trim()) o.appName = s.appName.trim().slice(0, 24);
+  if (['light','dark','system'].includes(s.theme)) o.theme = s.theme;
+  if (isHex(s.accent)) o.accent = s.accent;
+  const w = s.wallpaper;
+  if (w && w.type === 'preset' && WALLS.some(p => p.id === w.id)) o.wallpaper = {type:'preset', id:w.id};
+  else if (w && w.type === 'image' && okImg(w.data)) o.wallpaper = {type:'image', data:w.data, tone:w.tone === 'light' ? 'light' : 'dark'};
+  const sz = Number(s.iconSize); if (sz >= 44 && sz <= 90) o.iconSize = Math.round(sz);
+  if (['auto','4','5','6'].includes(String(s.cols))) o.cols = String(s.cols);
+  if (['squircle','round','square'].includes(s.shape)) o.shape = s.shape;
+  if (typeof s.showCat === 'boolean') o.showCat = s.showCat;
+  if (typeof s.sysBars === 'boolean') o.sysBars = s.sysBars;
+  if (['phone','wide'].includes(s.layout)) o.layout = s.layout;
+  return o;
+}
+function cleanAll(obj) {
+  const cats = cleanCats(obj && obj.categories);
+  const seen = new Set(); const sites = [];
+  for (const x of (obj && Array.isArray(obj.sites) ? obj.sites : [])) {
+    const s = cleanSite(x, cats); if (!s) continue;
+    if (seen.has(s.id)) s.id = uid(); seen.add(s.id); sites.push(s);
+  }
+  return {sites, cats, set:cleanSettings(obj && obj.settings)};
+}
+function load() {
+  try { const raw = localStorage.getItem(KEY); if (raw) return cleanAll(JSON.parse(raw)); } catch {}
+  return {sites:[], cats:cleanCats(), set:cleanSettings()};
+}
+let db = load();
+const ui = {tab:'home', q:'', cat:'all', edit:false, openCat:null};
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify({v:1, sites:db.sites, categories:db.cats, settings:db.set})); return true; }
+  catch { toast('Storage is full – export a backup and remove large images'); return false; }
+}
+const byId = id => db.sites.find(s => s.id === id);
+const catOf = id => db.cats.find(c => c.id === id) || db.cats.find(c => c.id === 'other');
+
+/* ================================================================
+   Icon rendering
+================================================================ */
+function letterTile(ic_, name, color) {
+  ic_.style.background = grad(color); ic_.replaceChildren(h('span', {class:'ltr'}, initials(name)));
+}
+function iconEl(s) {
+  const k = s.icon || {}; const color = k.color || autoColor(s.name || '?');
+  const box = h('div', {class:'icon'});
+  if (k.kind === 'image' && okImg(k.image)) { box.style.background = '#fff'; box.append(h('img', {src:k.image, alt:'', draggable:'false'})); }
+  else if (k.kind === 'glyph' && GLYPHS.includes(k.glyph)) { box.style.background = grad(color); box.append(ic(k.glyph)); }
+  else if (k.kind === 'favicon' && /^https?:/.test(s.url || '')) {
+    box.classList.add('fav');
+    const img = h('img', {src:'https://www.google.com/s2/favicons?sz=128&domain=' + encodeURIComponent(hostOf(s.url)), alt:'', loading:'lazy', draggable:'false', referrerpolicy:'no-referrer'});
+    img.addEventListener('error', () => { box.classList.remove('fav'); letterTile(box, s.name, color); });
+    box.append(img);
+  } else letterTile(box, s.name || '?', color);
+  return h('div', {class:'iw'}, box, s.fav ? h('span', {class:'star'}, ic('star')) : null, s.id ? h('span', {class:'badge', 'data-act':'del', 'aria-hidden':'true'}, ic('minus')) : null);
+}
+function appNode(s) {
+  const c = catOf(s.cat);
+  return h('button', {class:'app', type:'button', role:'listitem', 'data-id':s.id, 'aria-label':`${s.name}, ${c.name} website`},
+    iconEl(s), h('span', {class:'lbl'}, s.name), db.set.showCat ? h('span', {class:'sub'}, c.name) : null);
+}
+function gridOf(getList) {
+  const g = h('div', {class:'grid', role:'list'});
+  g._fill = () => g.replaceChildren(...getList().map(appNode));
+  g._fill(); return g;
+}
+function refill(g) {
+  const before = new Map($$('.app', g).map(e => [e.dataset.id, e.getBoundingClientRect()]));
+  g._fill();
+  $$('.app', g).forEach(e => {
+    const o = before.get(e.dataset.id); if (!o) return;
+    const n = e.getBoundingClientRect(), dx = o.left - n.left, dy = o.top - n.top;
+    if (dx || dy) { e.style.transition = 'none'; e.style.translate = `${dx}px ${dy}px`;
+      requestAnimationFrame(() => requestAnimationFrame(() => { e.style.transition = 'translate .24s ease'; e.style.translate = '0 0'; })); }
+  });
+}
+
+/* ================================================================
+   Rendering – screens
+================================================================ */
+function emptyState() {
+  return h('div', {class:'empty'}, h('div', {class:'big'}, ic('globe')), h('h3', {}, 'No websites yet'),
+    h('p', {}, 'Tap + to add your first website. It will appear here like a real app on your home screen.'),
+    h('button', {class:'btn fill rip', type:'button', onclick:() => openSiteForm(null, ui.openCat)}, ic('plus'), 'Add website'));
+}
+const secTitle = (t, right) => h('div', {class:'sec'}, h('span', {}, t), right || null);
+function matcher(q) {
+  return s => (s.name + ' ' + s.url + ' ' + s.desc + ' ' + catOf(s.cat).name).toLowerCase().includes(q);
+}
+function renderChips() {
+  const box = $('#chips');
+  const cats = db.cats.filter(c => db.sites.some(s => s.cat === c.id));
+  if (ui.cat !== 'all' && !cats.some(c => c.id === ui.cat)) ui.cat = 'all';
+  const chip = (id, label, icon) => h('button', {type:'button', class:'chip rip' + (ui.cat === id ? ' on' : ''), 'aria-pressed':String(ui.cat === id),
+    onclick:() => { ui.cat = id; renderChips(); renderHome(); }}, icon ? ic(icon) : null, label);
+  box.replaceChildren(chip('all', 'All', 'layer-group'), ...cats.map(c => chip(c.id, c.name, c.icon)));
+  box.hidden = !db.sites.length;
+}
+function renderHome() {
+  const body = $('#home-body'); body.replaceChildren();
+  const q = ui.q.trim().toLowerCase();
+  if (!db.sites.length) { body.append(emptyState()); return; }
+  if (q) {
+    const f = matcher(q), n = db.sites.filter(f).length;
+    body.append(secTitle('Search results', h('small', {}, `${n} found`)));
+    body.append(n ? gridOf(() => db.sites.filter(f)) : h('div', {class:'mini-empty'}, `No websites match “${ui.q.trim()}”`));
+    return;
+  }
+  if (ui.cat !== 'all') {
+    const c = catOf(ui.cat); const list = () => db.sites.filter(s => s.cat === ui.cat);
+    body.append(secTitle(c.name, h('small', {}, `${list().length} apps`)), gridOf(list)); return;
+  }
+  const recents = db.sites.filter(s => s.opened).sort((a, b) => b.opened - a.opened).slice(0, 8);
+  if (recents.length) {
+    body.append(secTitle('Recently opened', h('button', {type:'button', onclick:() => { db.sites.forEach(s => s.opened = 0); save(); renderHome(); toast('Recent list cleared'); }}, 'Clear')),
+      h('div', {class:'card'}, h('div', {class:'hrow', role:'list'}, recents.map(appNode))));
+  }
+  const favs = db.sites.filter(s => s.fav);
+  if (favs.length) body.append(secTitle('Favorites', h('small', {}, `${favs.length}`)), h('div', {class:'card'}, h('div', {class:'hrow', role:'list'}, favs.map(appNode))));
+  body.append(secTitle('All apps', h('button', {type:'button', onclick:() => setEdit(!ui.edit)}, ui.edit ? 'Done' : 'Rearrange')));
+  if (ui.edit) body.append(h('div', {class:'hint'}, 'Drag to reorder · tap an app to edit · tap − to delete'));
+  body.append(gridOf(() => db.sites));
+}
+function renderFav() {
+  const body = $('#fav-body'); body.replaceChildren();
+  const list = () => db.sites.filter(s => s.fav);
+  $('#fav-sub').textContent = list().length ? `${list().length} favorite${list().length > 1 ? 's' : ''}` : 'Your most-used websites';
+  if (!list().length) {
+    body.append(h('div', {class:'empty'}, h('div', {class:'big', style:'background:linear-gradient(145deg,#ffb703,#f0642b)'}, ic('star')), h('h3', {}, 'No favorites yet'),
+      h('p', {}, 'Long-press (or right-click) any app and choose “Add to favorites” to pin it here.'),
+      h('button', {class:'btn fill rip', type:'button', onclick:() => go('home')}, ic('house'), 'Go to Home')));
+    return;
+  }
+  body.append(gridOf(list));
+}
+function renderCats() {
+  const body = $('#cat-body'); body.replaceChildren();
+  $('#cat-sub').textContent = `${db.cats.length} folders · ${db.sites.length} websites`;
+  const g = h('div', {class:'fgrid'});
+  for (const c of db.cats) {
+    const list = db.sites.filter(s => s.cat === c.id);
+    const [r, gg, b] = hex2rgb(c.color);
+    const box = h('div', {class:'fbox' + (list.length ? '' : ' none'), style:`--fc:rgba(${r},${gg},${b},.55)`});
+    if (list.length) list.slice(0, 4).forEach(s => { const e = iconEl({...s, id:'', fav:false}); box.append(e); }); else box.append(ic(c.icon));
+    g.append(h('button', {class:'folder', type:'button', 'aria-label':`${c.name} folder, ${list.length} websites`, onclick:() => openCategory(c.id)},
+      box, h('b', {}, c.name), h('small', {}, `${list.length} app${list.length === 1 ? '' : 's'}`)));
+  }
+  g.append(h('button', {class:'folder', type:'button', onclick:() => askCategory().then(c => { if (c) { renderAll(); toast(`Folder “${c.name}” created`); } })},
+    h('div', {class:'fbox add'}, ic('plus')), h('b', {}, 'New folder'), h('small', {}, 'Custom')));
+  body.append(g);
+}
+function renderCatPage() {
+  const page = $('#catpage'); const c = catOf(ui.openCat); if (!c) return;
+  const list = () => db.sites.filter(s => s.cat === c.id);
+  page.replaceChildren(
+    h('div', {class:'cbar'},
+      h('button', {class:'ibtn rip', type:'button', 'aria-label':'Back', onclick:closeCategory, id:'cat-back'}, ic('arrow-left')),
+      h('h2', {}, ic(c.icon), h('span', {}, c.name)),
+      h('span', {style:'font-size:13px;opacity:.75'}, `${list().length} apps`),
+      !c.builtin ? h('button', {class:'ibtn rip', type:'button', 'aria-label':'Rename folder', onclick:() => askCategory(c).then(r => { if (r) { renderAll(); } })}, ic('pen')) : null,
+      !c.builtin ? h('button', {class:'ibtn rip', type:'button', 'aria-label':'Delete folder', onclick:() => deleteCategory(c)}, ic('trash')) : null),
+    list().length ? gridOf(list) : h('div', {class:'empty'}, h('div', {class:'big', style:`background:${grad(c.color)}`}, ic(c.icon)), h('h3', {}, 'This folder is empty'),
+      h('p', {}, 'Add a website here or move existing ones with Edit.'),
+      h('button', {class:'btn fill rip', type:'button', onclick:() => openSiteForm(null, c.id)}, ic('plus'), 'Add website')));
+}
+function renderAll() { renderChips(); renderHome(); renderFav(); renderCats(); if (ui.openCat) renderCatPage(); }
+
+/* ---------------- Settings ---------------- */
+function seg(opts, val, on) {
+  const w = h('div', {class:'seg', role:'radiogroup'});
+  opts.forEach(([v, l, icon]) => {
+    const b = h('button', {type:'button', role:'radio', class:'rip' + (String(v) === String(val) ? ' on' : ''), 'aria-checked':String(String(v) === String(val))}, icon ? ic(icon) : null, l);
+    b.onclick = () => { $$('button', w).forEach(c => { c.classList.remove('on'); c.setAttribute('aria-checked', 'false'); }); b.classList.add('on'); b.setAttribute('aria-checked', 'true'); on(v); };
+    w.append(b);
+  });
+  return w;
+}
+function toggle(val, label, on) {
+  const l = h('label', {class:'switch'}); const i = h('input', {type:'checkbox', role:'switch', 'aria-label':label}); i.checked = val;
+  i.onchange = () => on(i.checked); l.append(i, h('span', {class:'knob'})); return l;
+}
+const group = (t, ...rows) => h('section', {class:'sgroup'}, t ? h('h2', {}, t) : null, h('div', {class:'scard'}, ...rows));
+function row({icon, color, title, sub, right, onclick, red}) {
+  const r = h(onclick ? 'button' : 'div', {class:'srow' + (onclick ? ' rip' : '') + (red ? ' red' : ''), type:onclick ? 'button' : null},
+    h('span', {class:'sico', style:`background:${color || 'var(--accent)'}`}, ic(icon)), h('span', {class:'stxt'}, h('b', {}, title), sub ? h('small', {}, sub) : null), right || null);
+  if (onclick) r.onclick = onclick; return r;
+}
+const block = (icon, color, title, sub, node) => h('div', {class:'sblock'},
+  h('div', {class:'bh'}, h('span', {class:'sico', style:`background:${color}`}, ic(icon)), h('span', {class:'stxt'}, h('b', {}, title), sub ? h('small', {}, sub) : null)), node);
+
+let deferredInstall = null;
+function renderSettings() {
+  const S = db.set; const body = $('#set-body'); body.replaceChildren();
+  const nameIn = h('input', {value:S.appName, maxlength:'24', 'aria-label':'Application name', autocomplete:'off'});
+  nameIn.oninput = () => { S.appName = nameIn.value.trim() || 'My WebSpace'; save(); applyName(); };
+  body.append(h('section', {class:'sgroup'}, h('div', {class:'scard'}, h('div', {class:'profile'},
+    h('div', {class:'avatar'}, h('span', {}, initials(S.appName))), h('div', {style:'flex:1;min-width:0'}, nameIn, h('small', {}, 'Application name – tap to rename'))))));
+
+  const accent = h('div', {class:'swatches', role:'radiogroup', 'aria-label':'Accent color'}, ACCENTS.map(c => {
+    const b = h('button', {type:'button', class:'sw' + (S.accent === c ? ' on' : ''), style:`background:${c}`, role:'radio', 'aria-checked':String(S.accent === c), 'aria-label':`Accent ${c}`});
+    b.onclick = () => { S.accent = c; save(); applySettings(); renderSettings(); }; return b; }));
+
+  const walls = h('div', {class:'walls'});
+  const wsel = S.wallpaper;
+  walls.append(h('button', {type:'button', class:'wall' + (wsel.type === 'default' ? ' on' : ''), style:`background:${DEF_WALL.light.css}`, 'aria-label':'Default wallpaper',
+    onclick:() => { S.wallpaper = {type:'default'}; save(); applySettings(); renderSettings(); }}, h('span', {style:'color:#222;text-shadow:none'}, 'Auto')));
+  WALLS.forEach(w => walls.append(h('button', {type:'button', class:'wall' + (wsel.type === 'preset' && wsel.id === w.id ? ' on' : ''), style:`background:${w.css}`, 'aria-label':`${w.name} wallpaper`,
+    onclick:() => { S.wallpaper = {type:'preset', id:w.id}; save(); applySettings(); renderSettings(); }}, h('span', {}, w.name))));
+  if (wsel.type === 'image') walls.append(h('button', {type:'button', class:'wall on', style:`background:url("${wsel.data}") center/cover`, 'aria-label':'Custom wallpaper'}, h('span', {}, 'Custom')));
+  const wfile = h('input', {type:'file', accept:'image/*', class:'sr', tabindex:'-1', 'aria-label':'Upload wallpaper'});
+  wfile.onchange = async () => {
+    const f = wfile.files[0]; if (!f) return;
+    try { const prev = S.wallpaper; const w = await wallFromFile(f); S.wallpaper = {type:'image', data:w.data, tone:w.tone};
+      if (!save()) { S.wallpaper = prev; } applySettings(); renderSettings(); }
+    catch (e) { toast(e.message || 'Could not use that image'); }
+  };
+  walls.append(h('button', {type:'button', class:'wall up', 'aria-label':'Upload wallpaper', onclick:() => wfile.click()}, ic('image')), wfile);
+
+  const szLabel = h('b', {style:'font-size:14px;min-width:48px;text-align:right'}, S.iconSize + ' px');
+  const range = h('input', {type:'range', min:'44', max:'88', step:'2', value:String(S.iconSize), 'aria-label':'Icon size'});
+  range.oninput = () => { S.iconSize = +range.value; szLabel.textContent = S.iconSize + ' px'; applySettings(); };
+  range.onchange = save;
+
+  body.append(
+    group('Appearance',
+      block('circle-half-stroke', '#5b6475', 'Theme', 'Light, dark or follow your device', seg([['light','Light','sun'],['dark','Dark','moon'],['system','System','mobile-screen']], S.theme, v => { S.theme = v; save(); applySettings(); })),
+      block('palette', '#e8457c', 'Accent color', null, accent),
+      block('image', '#12a8c9', 'Wallpaper', 'Pick a preset or use your own photo', walls)),
+    group('Layout',
+      block('expand', '#0f9d8a', 'Icon size', null, h('div', {style:'display:flex;align-items:center;gap:12px'}, range, szLabel)),
+      block('table-cells', '#f0642b', 'Grid columns', 'Auto adapts to your screen size', seg([['auto','Auto'],['4','4'],['5','5'],['6','6']], S.cols, v => { S.cols = v; save(); applySettings(); })),
+      block('shapes', '#7c4dff', 'Icon shape', null, seg([['squircle','Rounded'],['round','Circle'],['square','Square']], S.shape, v => { S.shape = v; save(); applySettings(); })),
+      block('desktop', '#3d5a80', 'Desktop layout', 'Phone frame or full-width launcher on large screens', seg([['phone','Phone frame','mobile-screen-button'],['wide','Wide','desktop']], S.layout, v => { S.layout = v; save(); applySettings(); })),
+      row({icon:'tag', color:'#22a35a', title:'Show category under names', right:toggle(S.showCat, 'Show category under names', v => { S.showCat = v; save(); renderAll(); })}),
+      row({icon:'battery-three-quarters', color:'#5b6475', title:'Simulated system bars', sub:'Status bar and navigation pill', right:toggle(S.sysBars, 'Simulated system bars', v => { S.sysBars = v; save(); applySettings(); })})),
+    group('Home screen',
+      row({icon:'up-down-left-right', color:'#f5a30a', title:'Rearrange icons', sub:'Drag to reorder, tap − to delete', onclick:() => { go('home'); setEdit(true); }}),
+      row({icon:'folder-plus', color:'#4f6bff', title:'New category folder', onclick:() => askCategory().then(c => { if (c) { renderAll(); toast(`Folder “${c.name}” created`); } })})),
+    group('Data & backup',
+      row({icon:'file-export', color:'#0f9d8a', title:'Export backup (JSON)', sub:`${db.sites.length} websites, ${db.cats.length} categories`, onclick:exportData}),
+      row({icon:'file-import', color:'#12a8c9', title:'Import backup', sub:'Merge or replace from a JSON file', onclick:() => $('#import-file').click()}),
+      row({icon:'trash-can-arrow-up', color:'#e5484d', title:'Reset application data', sub:'Deletes everything on this device', red:true, onclick:resetAll})),
+    group('About', aboutBlock()));
+}
+function aboutBlock() {
+  const cv = h('canvas', {width:'120', height:'120', 'aria-hidden':'true'}); drawLogo(cv.getContext('2d'), 120);
+  const wrap = h('div', {},
+    h('div', {class:'about'}, cv, h('div', {class:'stxt'}, h('b', {style:'font-size:18px'}, db.set.appName), h('small', {}, `Version ${VERSION} · Works offline from your browser`),
+      h('small', {}, 'All data stays on this device (LocalStorage).'))),
+    h('ul', {class:'tips'}, h('li', {}, 'Tap an app to open the website in a new tab.'), h('li', {}, 'Long-press or right-click an app for edit, favorite and delete.'),
+      h('li', {}, 'Keyboard: / or Ctrl+K search · N new website · Esc close.'), h('li', {}, 'Pull down on Home to refresh · swipe left/right to switch tabs.')));
+  const inst = h('div', {style:'padding:0 16px 16px'});
+  if (deferredInstall) inst.append(h('button', {class:'btn fill block rip', type:'button', onclick:async () => { deferredInstall.prompt(); try { await deferredInstall.userChoice; } catch {} deferredInstall = null; renderSettings(); }}, ic('download'), 'Install app'));
+  else inst.append(h('p', {class:'note', style:'padding:0'}, 'To install: use your browser menu → “Install app” / “Add to Home screen”. (Needs https or localhost.)'));
+  wrap.append(inst); return wrap;
+}
+
+/* ================================================================
+   Settings application
+================================================================ */
+const mq = matchMedia('(prefers-color-scheme: dark)');
+function resolvedTheme() { return db.set.theme === 'system' ? (mq.matches ? 'dark' : 'light') : db.set.theme; }
+function applyName() { document.title = db.set.appName; $('#avatar-letter').textContent = initials(db.set.appName).slice(0, 1); $('meta[name=apple-mobile-web-app-title]').content = db.set.appName; }
+function applySettings() {
+  const S = db.set, root = document.documentElement, th = resolvedTheme();
+  root.dataset.theme = th;
+  $('meta[name=theme-color]').content = th === 'dark' ? '#101015' : '#f4f5fb';
+  const [r, g, b] = hex2rgb(S.accent);
+  root.style.setProperty('--accent', S.accent); root.style.setProperty('--accent-soft', `rgba(${r},${g},${b},${th === 'dark' ? .3 : .16})`);
+  root.style.setProperty('--isz', S.iconSize + 'px');
+  appEl$.dataset.shape = S.shape; root.style.setProperty('--ir', {squircle:'24%', round:'50%', square:'12%'}[S.shape]);
+  appEl$.dataset.sysbars = S.sysBars ? 'on' : 'off';
+  document.body.dataset.layout = S.layout;
+  const w = S.wallpaper; let css, tone;
+  if (w.type === 'image' && okImg(w.data)) { css = `url("${w.data}") center/cover no-repeat`; tone = w.tone; }
+  else if (w.type === 'preset') { const p = WALLS.find(x => x.id === w.id) || WALLS[0]; css = p.css; tone = p.tone; }
+  else { const d = DEF_WALL[th]; css = d.css; tone = d.tone; }
+  $('#wall').style.background = css; appEl$.dataset.tone = tone;
+  applyName(); updateCols();
+}
+mq.addEventListener && mq.addEventListener('change', () => { if (db.set.theme === 'system') applySettings(); });
+function updateCols() {
+  const w = appEl$.clientWidth; const s = db.set.cols;
+  const cols = s === 'auto' ? (w < 500 ? 4 : w < 900 ? 5 : w < 1300 ? 6 : 8) : +s;
+  appEl$.style.setProperty('--cols', cols); appEl$.style.setProperty('--fcols', Math.max(3, Math.min(cols - 1, 6)));
+}
+new ResizeObserver(updateCols).observe(appEl$);
+
+/* ================================================================
+   Navigation
+================================================================ */
+function go(tab) {
+  if (ui.openCat) closeCategory(true);
+  if (ui.edit) setEdit(false);
+  ui.tab = tab; document.body.dataset.tab = tab;
+  $$('.screen').forEach(s => s.classList.toggle('active', s.dataset.tab === tab));
+  $$('#nav button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.go === tab)));
+  if (tab === 'set') renderSettings();
+  if (tab === 'home') renderHome(); if (tab === 'fav') renderFav(); if (tab === 'cat') renderCats();
+}
+$$('#nav button').forEach(b => b.addEventListener('click', () => go(b.dataset.go)));
+$('#btn-profile').addEventListener('click', () => go('set'));
+function setEdit(on) {
+  ui.edit = on; appEl$.classList.toggle('editing', on); $('#done').hidden = !on;
+  if (ui.tab === 'home') renderHome();
+  if (on) toast('Drag to rearrange · tap an app to edit');
+}
+$('#done').addEventListener('click', () => setEdit(false));
+$('#fab').addEventListener('click', () => openSiteForm(null, ui.openCat || (ui.tab === 'home' && ui.cat !== 'all' ? ui.cat : null)));
+
+function openCategory(id) {
+  ui.openCat = id; const page = $('#catpage'); renderCatPage(); page.hidden = false; appEl$.classList.add('catopen');
+  requestAnimationFrame(() => requestAnimationFrame(() => { page.classList.add('show'); const b = $('#cat-back'); b && b.focus({preventScroll:true}); }));
+}
+function closeCategory(instant) {
+  const page = $('#catpage'); ui.openCat = null; appEl$.classList.remove('catopen'); if (ui.edit) { ui.edit = false; appEl$.classList.remove('editing'); $('#done').hidden = true; }
+  page.classList.remove('show'); if (instant) { page.hidden = true; page.replaceChildren(); } else setTimeout(() => { if (!ui.openCat) { page.hidden = true; page.replaceChildren(); } }, 330);
+}
+
+/* ================================================================
+   Overlays: sheet, dialog, toast
+================================================================ */
+let sheetSt = null, dlgSt = null;
+function updateInert() {
+  const on = !!sheetSt || !!dlgSt;
+  ['#screens', '#navwrap'].forEach(s => { $(s).inert = on; });
+  if (sheetSt) sheetSt.sheet.inert = !!dlgSt;
+}
+function openSheet(title, node, opts = {}) {
+  closeSheet(true);
+  const grab = h('div', {class:'grab'}, h('div', {class:'handle'}), title ? h('h2', {class:'stitle'}, title) : null);
+  const scrim = h('div', {class:'scrim'}), sheet = h('div', {class:'sheet', role:'dialog', 'aria-modal':'true', 'aria-label':title || 'Options'}, grab, node);
+  appEl$.append(scrim, sheet);
+  requestAnimationFrame(() => requestAnimationFrame(() => { sheet.classList.add('show'); scrim.classList.add('show'); }));
+  sheetSt = {sheet, scrim, opener:document.activeElement, onClose:opts.onClose};
+  scrim.addEventListener('click', () => closeSheet());
+  let y0 = null, dy = 0;
+  grab.addEventListener('pointerdown', e => { y0 = e.clientY; dy = 0; sheet.style.transition = 'none'; grab.setPointerCapture(e.pointerId); });
+  grab.addEventListener('pointermove', e => { if (y0 == null) return; dy = Math.max(0, e.clientY - y0); sheet.style.transform = `translateY(${dy}px)`; });
+  const up = () => { if (y0 == null) return; y0 = null; sheet.style.transition = ''; sheet.style.transform = ''; if (dy > 110) closeSheet(); };
+  grab.addEventListener('pointerup', up); grab.addEventListener('pointercancel', up);
+  updateInert();
+  if (opts.focus) setTimeout(() => { const f = $(opts.focus, sheet); f && f.focus({preventScroll:true}); }, 340);
+  return sheet;
+}
+function closeSheet(immediate) {
+  if (!sheetSt) return; const {sheet, scrim, opener, onClose} = sheetSt; sheetSt = null;
+  sheet.classList.remove('show'); scrim.classList.remove('show');
+  setTimeout(() => { sheet.remove(); scrim.remove(); }, immediate ? 0 : 340);
+  updateInert(); if (!immediate && opener && opener.isConnected && opener.focus) opener.focus({preventScroll:true});
+  onClose && onClose();
+}
+function openDialog({title, content, actions}) {
+  return new Promise(resolve => {
+    if (dlgSt) dlgSt.close(null);
+    const scrim = h('div', {class:'dscrim'});
+    const finish = v => { if (!dlgSt) return; const d = dlgSt; dlgSt = null; scrim.classList.remove('show'); setTimeout(() => scrim.remove(), 220); updateInert(); d.opener && d.opener.isConnected && d.opener.focus && d.opener.focus({preventScroll:true}); resolve(v); };
+    const btns = actions.map(a => h('button', {type:'button', class:`btn ${a.kind || 'text'} rip`, onclick:() => { const r = a.run ? a.run() : a.value; if (r === false) return; finish(r); }}, a.label));
+    const dlg = h('div', {class:'dlg', role:'alertdialog', 'aria-modal':'true', 'aria-label':title}, h('h3', {}, title), content, h('div', {class:'dact'}, btns));
+    scrim.append(dlg); scrim.addEventListener('click', e => { if (e.target === scrim) finish(null); });
+    appEl$.append(scrim); dlgSt = {close:finish, opener:document.activeElement}; updateInert();
+    requestAnimationFrame(() => { scrim.classList.add('show'); const f = $('input', dlg) || btns[btns.length - 1]; f && f.focus({preventScroll:true}); });
+    dlg.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); btns[btns.length - 1].click(); } });
+  });
+}
+const confirmDlg = (title, msg, ok, kind = 'danger') => openDialog({title, content:h('p', {}, msg), actions:[{label:'Cancel', value:false}, {label:ok, kind, value:true}]});
+let toastT;
+function toast(msg, o = {}) {
+  const t = $('#toast');
+  t.replaceChildren(...[h('span', {}, msg), o.label ? h('button', {type:'button', onclick:() => { t.classList.remove('show'); o.fn && o.fn(); }}, o.label) : null].filter(Boolean));
+  t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), o.ms || 3200);
+}
+
+/* ================================================================
+   Image helpers
+================================================================ */
+function readImage(file) {
+  return new Promise((res, rej) => {
+    if (!file || !/^image\//.test(file.type)) return rej(new Error('Please choose an image file'));
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); res(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('Could not read that image')); };
+    img.src = url;
+  });
+}
+async function iconFromFile(file) {
+  const img = await readImage(file), N = 160, c = document.createElement('canvas'); c.width = c.height = N;
+  const m = Math.min(img.width, img.height); c.getContext('2d').drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, N, N);
+  let out = c.toDataURL('image/webp', .9); if (!out.startsWith('data:image/webp')) out = c.toDataURL('image/png'); return out;
+}
+async function wallFromFile(file) {
+  const img = await readImage(file), sc = Math.min(1, 1280 / Math.max(img.width, img.height));
+  const c = document.createElement('canvas'); c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
+  const x = c.getContext('2d'); x.drawImage(img, 0, 0, c.width, c.height);
+  const s = document.createElement('canvas'); s.width = s.height = 8; const sx = s.getContext('2d'); sx.drawImage(c, 0, 0, 8, 8);
+  const d = sx.getImageData(0, 0, 8, 8).data; let l = 0; for (let i = 0; i < d.length; i += 4) l += .299 * d[i] + .587 * d[i + 1] + .114 * d[i + 2];
+  return {data:c.toDataURL('image/jpeg', .78), tone:l / 64 > 150 ? 'light' : 'dark'};
+}
+
+/* ================================================================
+   Website form (add / edit)
+================================================================ */
+function openSiteForm(site, presetCat) {
+  const d = {name:site ? site.name : '', url:site ? site.url : '', desc:site ? site.desc : '', cat:site ? site.cat : (presetCat && db.cats.some(c => c.id === presetCat) ? presetCat : 'other'),
+    kind:site ? site.icon.kind : 'letter', glyph:site ? site.icon.glyph : 'globe', color:site ? site.icon.color : '', image:site ? site.icon.image : ''};
+  const pv = h('div', {class:'pv'});
+  const drawPv = () => {
+    const n = normalizeUrl(d.url); const e = iconEl({id:'', name:d.name || 'Website', url:n.url || '', fav:false, icon:{kind:d.kind, glyph:d.glyph, color:d.color, image:d.image}});
+    pv.replaceChildren(e); pv.style.display = 'contents';
+  };
+  const nameIn = h('input', {id:'f-name', maxlength:'40', placeholder:'e.g. Academic Portal', autocomplete:'off', value:d.name, required:true});
+  const urlIn = h('input', {id:'f-url', type:'text', inputmode:'url', placeholder:'https://example.com', autocomplete:'off', autocapitalize:'off', spellcheck:'false', value:d.url});
+  const descIn = h('textarea', {id:'f-desc', maxlength:'140', placeholder:'What is this website for?'}); descIn.value = d.desc;
+  const nameErr = h('div', {class:'err', role:'alert'}), urlErr = h('div', {class:'err', role:'alert'});
+  const sel = h('select', {id:'f-cat'});
+  const fillSel = () => { sel.replaceChildren(...db.cats.map(c => h('option', {value:c.id}, c.name)), h('option', {value:'__new'}, '＋ New category…')); sel.value = d.cat; };
+  fillSel();
+  sel.onchange = async () => { if (sel.value === '__new') { const c = await askCategory(); if (c) d.cat = c.id; fillSel(); renderChips(); } else d.cat = sel.value; };
+  nameIn.oninput = () => { d.name = nameIn.value; nameErr.textContent = ''; drawPv(); };
+  urlIn.oninput = () => { d.url = urlIn.value; urlErr.textContent = ''; if (d.kind === 'favicon') drawPv(); };
+  urlIn.onblur = () => { const n = normalizeUrl(urlIn.value); if (n.url && urlIn.value.trim()) { d.url = urlIn.value = n.url.replace(/\/$/, ''); drawPv(); } };
+  descIn.oninput = () => { d.desc = descIn.value; };
+
+  const kindSeg = seg([['letter','Letter','font'], ['glyph','Symbol','icons'], ['favicon','Favicon','earth-americas'], ['image','Upload','image']], d.kind, v => { d.kind = v; syncPanels(); drawPv(); });
+  const colorRow = h('div', {class:'swatches', role:'radiogroup', 'aria-label':'Icon color'});
+  const drawColors = () => {
+    colorRow.replaceChildren(h('button', {type:'button', class:'sw auto' + (!d.color ? ' on' : ''), 'aria-label':'Automatic color', onclick:() => { d.color = ''; drawColors(); drawPv(); }}, ic('wand-magic-sparkles')),
+      ...PALETTE.map(c => h('button', {type:'button', class:'sw' + (d.color === c ? ' on' : ''), style:`background:${c}`, 'aria-label':`Color ${c}`, onclick:() => { d.color = c; drawColors(); drawPv(); }})));
+    const ci = h('input', {type:'color', value:isHex(d.color) ? d.color : '#4f6bff', 'aria-label':'Custom color'}); ci.oninput = () => { d.color = ci.value; drawPv(); };
+    ci.onchange = drawColors; colorRow.append(h('label', {class:'sw custom'}, ci));
+  };
+  drawColors();
+  const glyphRow = h('div', {class:'glyphs'});
+  const drawGlyphs = () => glyphRow.replaceChildren(...GLYPHS.map(g => h('button', {type:'button', class:d.glyph === g ? 'on' : '', 'aria-label':g.replace(/-/g, ' '), onclick:() => { d.glyph = g; drawGlyphs(); drawPv(); }}, ic(g))));
+  drawGlyphs();
+  const file = h('input', {type:'file', accept:'image/*', class:'sr', tabindex:'-1', 'aria-label':'Upload custom icon'});
+  const thumb = h('div', {class:'iw', style:'--isz:46px;width:46px;flex:none'});
+  const drawThumb = () => { thumb.replaceChildren(d.image ? iconEl({id:'', name:d.name, icon:{kind:'image', image:d.image}}) : h('div', {class:'icon', style:'background:var(--surface-2);color:var(--muted)'}, ic('image'))); };
+  drawThumb();
+  const rmBtn = h('button', {type:'button', class:'btn text', onclick:() => { d.image = ''; d.kind = 'letter'; $$('button', kindSeg)[0].click(); drawThumb(); rmBtn.hidden = true; }}, 'Remove');
+  rmBtn.hidden = !d.image;
+  file.onchange = async () => { const f = file.files[0]; if (!f) return; try { d.image = await iconFromFile(f); d.kind = 'image'; drawThumb(); rmBtn.hidden = false; drawPv(); } catch (e) { toast(e.message); } file.value = ''; };
+  const pColor = h('div', {}, h('div', {class:'flabel', style:'margin-top:10px'}, 'Icon color'), colorRow);
+  const pGlyph = h('div', {}, h('div', {class:'flabel', style:'margin-top:6px'}, 'Choose a symbol'), glyphRow);
+  const pFav = h('p', {class:'note'}, 'Uses the website’s own favicon (fetched from Google’s favicon service). Falls back to a letter icon if none is found.');
+  const pImg = h('div', {class:'upl'}, thumb, h('button', {type:'button', class:'btn tonal rip', onclick:() => file.click()}, ic('upload'), 'Choose image'), rmBtn, file);
+  const syncPanels = () => { pColor.hidden = !(d.kind === 'letter' || d.kind === 'glyph'); pGlyph.hidden = d.kind !== 'glyph'; pFav.hidden = d.kind !== 'favicon'; pImg.hidden = d.kind !== 'image'; };
+  syncPanels(); drawPv();
+
+  const form = h('form', {class:'sform', novalidate:true},
+    h('div', {class:'sscroll'},
+      h('div', {class:'pvrow'}, h('div', {class:'iw', style:'--isz:70px;width:70px;flex:none'}, pv), h('p', {}, 'Live preview of your app icon. Icons are saved on this device only.')),
+      h('div', {class:'field'}, h('label', {for:'f-name'}, 'Website name'), nameIn, nameErr),
+      h('div', {class:'field'}, h('label', {for:'f-url'}, 'Website URL'), urlIn, urlErr),
+      h('div', {class:'field'}, h('label', {for:'f-desc'}, 'Description'), descIn),
+      h('div', {class:'field'}, h('label', {for:'f-cat'}, 'Category'), sel),
+      h('div', {class:'field'}, h('div', {class:'flabel'}, 'Website icon'), kindSeg, pColor, pGlyph, pFav, pImg)),
+    h('div', {class:'sfoot'}, h('button', {type:'button', class:'btn text rip', onclick:() => closeSheet()}, 'Cancel'), h('button', {type:'submit', class:'btn fill rip'}, ic('check'), 'Save Website')));
+  form.addEventListener('submit', e => {
+    e.preventDefault(); let bad = false;
+    const name = nameIn.value.trim(); if (!name) { nameErr.textContent = 'Enter a website name'; bad = true; }
+    const n = normalizeUrl(urlIn.value); if (n.err) { urlErr.textContent = n.err; bad = true; }
+    if (bad) { (name ? urlIn : nameIn).focus(); vib(); return; }
+    const icon = {kind:d.kind === 'image' && !d.image ? 'letter' : d.kind, glyph:d.glyph, color:d.color, image:d.image};
+    if (site) { Object.assign(site, {name, url:n.url, desc:d.desc.trim(), cat:d.cat, icon}); }
+    else db.sites.push({id:uid(), name, url:n.url, desc:d.desc.trim(), cat:d.cat, icon, fav:false, opened:0, count:0, added:Date.now()});
+    if (!save()) { if (!site) db.sites.pop(); return; }
+    closeSheet(); renderAll(); toast(site ? `Saved “${name}”` : `Added “${name}”`);
+  });
+  openSheet(site ? 'Edit website' : 'Add website', form, {focus:site ? null : '#f-name'});
+}
+
+/* ================================================================
+   Categories (add / rename / delete)
+================================================================ */
+function askCategory(existing) {
+  const inp = h('input', {class:'tin', maxlength:'24', placeholder:'Folder name', value:existing ? existing.name : '', 'aria-label':'Folder name', autocomplete:'off', style:'margin-top:14px'});
+  let color = existing ? existing.color : PALETTE[hash(String(Date.now())) % PALETTE.length];
+  const err = h('div', {class:'err'}); const sw = h('div', {class:'swatches', style:'margin-top:6px'});
+  const draw = () => sw.replaceChildren(...PALETTE.map(c => h('button', {type:'button', class:'sw' + (c === color ? ' on' : ''), style:`background:${c}`, 'aria-label':`Color ${c}`, onclick:() => { color = c; draw(); }})));
+  draw();
+  return openDialog({title:existing ? 'Edit folder' : 'New folder', content:h('div', {}, inp, err, sw), actions:[{label:'Cancel', value:null},
+    {label:existing ? 'Save' : 'Create', kind:'fill', run:() => {
+      const name = inp.value.trim(); if (!name) { err.textContent = 'Enter a folder name'; return false; }
+      if (db.cats.some(c => c.name.toLowerCase() === name.toLowerCase() && c !== existing)) { err.textContent = 'A folder with this name exists'; return false; }
+      if (existing) { existing.name = name; existing.color = color; save(); return existing; }
+      const c = {id:'c' + uid(), name, icon:'folder', color, builtin:false}; db.cats.splice(db.cats.length - 1, 0, c); save(); return c;
+    }}]});
+}
+async function deleteCategory(c) {
+  const n = db.sites.filter(s => s.cat === c.id).length;
+  if (!await confirmDlg('Delete folder?', n ? `“${c.name}” will be removed. Its ${n} website${n > 1 ? 's' : ''} will move to “Other”.` : `“${c.name}” will be removed.`, 'Delete')) return;
+  db.sites.forEach(s => { if (s.cat === c.id) s.cat = 'other'; }); db.cats = db.cats.filter(x => x !== c); save();
+  if (ui.cat === c.id) ui.cat = 'all'; closeCategory(); renderAll(); toast(`Folder “${c.name}” deleted`);
+}
+
+/* ================================================================
+   Site actions
+================================================================ */
+function launch(s, el) {
+  const n = normalizeUrl(s.url); if (n.err) { toast('This website URL is invalid – edit it first'); return; }
+  if (el) { el.classList.remove('launching'); void el.offsetWidth; el.classList.add('launching'); setTimeout(() => el.classList.remove('launching'), 520); }
+  const a = h('a', {href:n.url, target:'_blank', rel:'noopener noreferrer'}); a.style.display = 'none'; document.body.append(a); a.click(); a.remove();
+  s.opened = Date.now(); s.count = (s.count || 0) + 1; save();
+  setTimeout(() => { if (ui.tab === 'home' && !ui.q && !ui.edit && !sheetSt) renderHome(); }, 700);
+}
+function toggleFav(s) { s.fav = !s.fav; save(); renderAll(); toast(s.fav ? `“${s.name}” added to favorites` : `“${s.name}” removed from favorites`); }
+function deleteSite(id) {
+  const i = db.sites.findIndex(s => s.id === id); if (i < 0) return; const [s] = db.sites.splice(i, 1); save(); closeSheet(); renderAll();
+  toast(`Deleted “${s.name}”`, {label:'Undo', ms:5000, fn:() => { db.sites.splice(Math.min(i, db.sites.length), 0, s); save(); renderAll(); }});
+}
+function moveBy(id, d) {
+  const i = db.sites.findIndex(s => s.id === id), j = i + d; if (i < 0 || j < 0 || j >= db.sites.length) return toast(d < 0 ? 'Already first' : 'Already last');
+  [db.sites[i], db.sites[j]] = [db.sites[j], db.sites[i]]; save(); renderAll(); toast('Moved');
+}
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); toast('Link copied'); }
+  catch { const x = h('textarea', {style:'position:fixed;opacity:0'}); x.value = t; document.body.append(x); x.select(); try { document.execCommand('copy'); toast('Link copied'); } catch { toast('Could not copy'); } x.remove(); }
+}
+function openAppMenu(id) {
+  const s = byId(id); if (!s || sheetSt) return; const c = catOf(s.cat);
+  const item = (icon, label, fn, danger) => h('button', {type:'button', class:'mitem rip' + (danger ? ' danger' : ''), onclick:() => { closeSheet(); setTimeout(fn, 60); }}, ic(icon), label);
+  const list = h('div', {class:'mlist'},
+    h('div', {class:'mhead'}, iconEl({...s, id:'', fav:false}), h('div', {style:'min-width:0'}, h('b', {}, s.name), h('small', {}, `${hostOf(s.url)} · ${c.name}`), s.desc ? h('small', {style:'display:block;margin-top:2px'}, s.desc) : null)),
+    item('arrow-up-right-from-square', 'Open website', () => launch(s)),
+    item(s.fav ? 'star-half-stroke' : 'star', s.fav ? 'Remove from favorites' : 'Add to favorites', () => toggleFav(s)),
+    item('pen', 'Edit / change icon', () => openSiteForm(s)),
+    item('link', 'Copy link', () => copyText(s.url)),
+    item('arrow-left', 'Move earlier', () => moveBy(s.id, -1)),
+    item('arrow-right', 'Move later', () => moveBy(s.id, 1)),
+    item('up-down-left-right', 'Rearrange icons', () => { if (ui.tab !== 'home' && !ui.openCat) go('home'); setEdit(true); }),
+    item('trash', 'Delete', () => deleteSite(s.id), true));
+  openSheet(null, list);
+}
+
+/* ================================================================
+   Backup: export / import / reset
+================================================================ */
+function exportData() {
+  const data = {app:'my-webspace', version:1, exported:new Date().toISOString(), sites:db.sites, categories:db.cats, settings:db.set};
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], {type:'application/json'}));
+  const a = h('a', {href:url, download:`my-webspace-backup-${new Date().toISOString().slice(0, 10)}.json`}); document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 3000); toast('Backup downloaded');
+}
+$('#app').append(h('input', {type:'file', id:'import-file', accept:'application/json,.json', class:'sr', tabindex:'-1', 'aria-hidden':'true'}));
+$('#import-file').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  let incoming; try { if (f.size > 25e6) throw 0; incoming = cleanAll(JSON.parse(await f.text())); if (!incoming.sites.length && !incoming.cats.some(c => !c.builtin)) throw 0; }
+  catch { return toast('That file is not a valid backup'); }
+  const choice = await openDialog({title:'Import backup', content:h('p', {}, `Found ${incoming.sites.length} websites. Merge them with your current ones, or replace everything?`),
+    actions:[{label:'Cancel', value:null}, {label:'Replace all', kind:'danger', value:'replace'}, {label:'Merge', kind:'fill', value:'merge'}]});
+  if (!choice) return;
+  const prev = JSON.stringify(db);
+  if (choice === 'replace') db = incoming;
+  else {
+    incoming.cats.forEach(c => { if (!db.cats.some(x => x.id === c.id)) db.cats.splice(db.cats.length - 1, 0, c); });
+    const ids = new Set(db.sites.map(s => s.id)), urls = new Set(db.sites.map(s => s.url + '|' + s.name));
+    incoming.sites.forEach(s => { if (urls.has(s.url + '|' + s.name)) return; if (ids.has(s.id)) s.id = uid(); ids.add(s.id); db.sites.push(s); });
+  }
+  if (!save()) { db = JSON.parse(prev); return; }
+  ui.cat = 'all'; applySettings(); renderAll(); if (ui.tab === 'set') renderSettings(); toast('Backup imported');
+});
+async function resetAll() {
+  if (!await confirmDlg('Reset application data?', 'This permanently deletes all websites, categories, icons and settings stored on this device. Export a backup first if you may need them.', 'Reset everything')) return;
+  try { localStorage.removeItem(KEY); } catch {}
+  db = {sites:[], cats:cleanCats(), set:cleanSettings()}; ui.cat = 'all'; ui.q = ''; $('#q').value = ''; $('#q-clear').hidden = true;
+  applySettings(); renderAll(); renderSettings(); toast('Application data reset');
+}
+
+/* ================================================================
+   Interactions: tap, long-press, context menu, drag reorder
+================================================================ */
+let suppressClick = false, lp = null, drag = null, autoRaf = 0, autoV = 0, lastSwap = 0;
+appEl$.addEventListener('click', e => {
+  const el = e.target.closest('.app[data-id]'); if (!el) return;
+  if (suppressClick) { suppressClick = false; e.preventDefault(); return; }
+  const s = byId(el.dataset.id); if (!s) return;
+  if (e.target.closest('[data-act=del]')) return deleteSite(s.id);
+  if (ui.edit) return openSiteForm(s);
+  launch(s, el);
+});
+appEl$.addEventListener('contextmenu', e => {
+  const el = e.target.closest('.app[data-id]'); if (!el) return;
+  e.preventDefault(); if (drag && drag.on) return; if (!sheetSt && !dlgSt) { vib(); openAppMenu(el.dataset.id); }
+});
+appEl$.addEventListener('pointerdown', e => {
+  if (e.button > 0) return; const el = e.target.closest('.app[data-id]'); if (!el) return;
+  if (ui.edit) {
+    if (e.target.closest('[data-act]') || !el.closest('.grid')) return;
+    drag = {el, id:el.dataset.id, x:e.clientX, y:e.clientY, pid:e.pointerId, on:false, grid:el.closest('.grid'), ghost:null, ox:0, oy:0, scroller:el.closest('.screen,.catpage')}; return;
+  }
+  lp = {el, x:e.clientX, y:e.clientY, fired:false, t:setTimeout(() => { if (!lp) return; lp.fired = true; suppressClick = true; vib(); openAppMenu(el.dataset.id); }, 480)};
+});
+document.addEventListener('pointermove', e => {
+  if (lp && !lp.fired && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 10) { clearTimeout(lp.t); lp = null; }
+  if (!drag || e.pointerId !== drag.pid) return;
+  if (!drag.on) {
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8) return;
+    drag.on = true; const r = drag.el.getBoundingClientRect(); const g = drag.el.cloneNode(true);
+    g.classList.add('ghost'); g.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px`; g.removeAttribute('data-id');
+    drag.ox = e.clientX - r.left; drag.oy = e.clientY - r.top; appEl$.append(g); drag.ghost = g; drag.el.classList.add('dragging'); vib();
+  }
+  drag.ghost.style.left = (e.clientX - drag.ox) + 'px'; drag.ghost.style.top = (e.clientY - drag.oy) + 'px';
+  const t = document.elementsFromPoint(e.clientX, e.clientY).find(n => n.classList && n.classList.contains('app') && n.dataset.id && n.closest('.grid') === drag.grid);
+  if (t && t.dataset.id !== drag.id && Date.now() - lastSwap > 140) {
+    const a = db.sites.findIndex(s => s.id === drag.id), b = db.sites.findIndex(s => s.id === t.dataset.id);
+    if (a > -1 && b > -1) { const [x] = db.sites.splice(a, 1); db.sites.splice(b, 0, x); lastSwap = Date.now(); refill(drag.grid); drag.el = $(`.app[data-id="${drag.id}"]`, drag.grid); drag.el && drag.el.classList.add('dragging'); }
+  }
+  const sr = drag.scroller && drag.scroller.getBoundingClientRect();
+  autoV = sr ? (e.clientY < sr.top + 70 ? -12 : e.clientY > sr.bottom - 70 ? 12 : 0) : 0;
+  if (autoV && !autoRaf) { const step = () => { if (!drag || !autoV) { autoRaf = 0; return; } drag.scroller.scrollTop += autoV; autoRaf = requestAnimationFrame(step); }; autoRaf = requestAnimationFrame(step); }
+});
+function endPointer(e) {
+  if (lp) { clearTimeout(lp.t); if (lp.fired) setTimeout(() => { suppressClick = false; }, 400); lp = null; }
+  if (drag && (!e || e.pointerId === drag.pid)) {
+    if (drag.on) { drag.ghost.remove(); $$('.dragging').forEach(x => x.classList.remove('dragging')); suppressClick = true; setTimeout(() => { suppressClick = false; }, 80); save(); renderChips(); }
+    drag = null; autoV = 0;
+  }
+}
+document.addEventListener('pointerup', endPointer); document.addEventListener('pointercancel', endPointer);
+
+/* ripple feedback */
+document.addEventListener('pointerdown', e => {
+  const t = e.target.closest('.rip'); if (!t) return;
+  const r = t.getBoundingClientRect(), s = Math.max(r.width, r.height) * 2;
+  const rp = h('span', {class:'ripple', style:`width:${s}px;height:${s}px;left:${e.clientX - r.left - s / 2}px;top:${e.clientY - r.top - s / 2}px`});
+  t.append(rp); setTimeout(() => rp.remove(), 600);
+});
+
+/* search */
+const qIn = $('#q');
+qIn.addEventListener('input', () => { ui.q = qIn.value; $('#q-clear').hidden = !qIn.value; renderHome(); });
+$('#q-clear').addEventListener('click', () => { qIn.value = ''; ui.q = ''; $('#q-clear').hidden = true; renderHome(); qIn.focus(); });
+
+/* pull to refresh (Home) */
+const home = $('#screen-home'), ptr = $('#ptr'); let pt = null;
+const setPtr = (y, anim) => { ptr.style.transition = anim ? 'all .25s' : 'none'; ptr.style.transform = `translateY(${y - 60}px) rotate(${y * 4}deg)`; ptr.style.opacity = Math.min(1, y / 50); };
+home.addEventListener('touchstart', e => { if (home.scrollTop <= 0 && !ui.edit && e.touches.length === 1 && !sheetSt) pt = {y:e.touches[0].clientY, dy:0}; }, {passive:true});
+home.addEventListener('touchmove', e => {
+  if (!pt) return; const dy = e.touches[0].clientY - pt.y;
+  if (dy > 0 && home.scrollTop <= 0) { pt.dy = Math.min(dy * .5, 90); setPtr(pt.dy); if (e.cancelable) e.preventDefault(); } else if (dy <= 0) { pt = null; setPtr(0, true); }
+}, {passive:false});
+const ptrEnd = () => { if (!pt) return; const go_ = pt.dy >= 60; pt = null; if (go_) refresh(); else setPtr(0, true); };
+home.addEventListener('touchend', ptrEnd); home.addEventListener('touchcancel', ptrEnd);
+function refresh() {
+  ptr.classList.add('spin'); setPtr(56, true); vib();
+  setTimeout(() => { tick(); renderAll(); ptr.classList.remove('spin'); setPtr(0, true); toast('Refreshed'); }, 800);
+}
+
+/* swipe between tabs */
+let sw = null;
+$('#screens').addEventListener('touchstart', e => {
+  if (e.touches.length !== 1 || ui.edit || ui.openCat || sheetSt || e.target.closest('.hrow,.chips,input,.walls,.noswipe,.sblock')) { sw = null; return; }
+  sw = {x:e.touches[0].clientX, y:e.touches[0].clientY};
+}, {passive:true});
+$('#screens').addEventListener('touchend', e => {
+  if (!sw) return; const t = e.changedTouches[0], dx = t.clientX - sw.x, dy = t.clientY - sw.y; sw = null;
+  if (Math.abs(dx) > 80 && Math.abs(dy) < 45) { const i = TABS.indexOf(ui.tab) + (dx < 0 ? 1 : -1); if (i >= 0 && i < TABS.length) go(TABS[i]); }
+}, {passive:true});
+
+/* keyboard */
+document.addEventListener('keydown', e => {
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement && document.activeElement.tagName);
+  if (e.key === 'Escape') {
+    if (dlgSt) dlgSt.close(null); else if (sheetSt) closeSheet(); else if (ui.edit) setEdit(false); else if (ui.openCat) closeCategory();
+    else if (document.activeElement === qIn && qIn.value) $('#q-clear').click(); return;
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (ui.tab !== 'home') go('home'); qIn.focus(); qIn.select(); return; }
+  if (typing || e.ctrlKey || e.metaKey || e.altKey || sheetSt || dlgSt) return;
+  if (e.key === '/') { e.preventDefault(); if (ui.tab !== 'home') go('home'); qIn.focus(); }
+  else if (e.key.toLowerCase() === 'n') { e.preventDefault(); openSiteForm(null, ui.openCat); }
+});
+
+/* ================================================================
+   Clock & lifecycle
+================================================================ */
+function tick() {
+  const d = new Date();
+  $('#sb-time').textContent = d.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}).replace(/\s?[AP]M/i, '');
+  $('#hclock').textContent = d.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
+  $('#hdate').textContent = d.toLocaleDateString([], {weekday:'long', day:'numeric', month:'long'});
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { tick(); if (ui.tab === 'home' && !ui.edit && !sheetSt && !ui.q) renderHome(); } });
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; if (ui.tab === 'set') renderSettings(); });
+window.addEventListener('appinstalled', () => { deferredInstall = null; toast('App installed'); });
+window.addEventListener('storage', e => { if (e.key === KEY) { db = load(); applySettings(); renderAll(); if (ui.tab === 'set') renderSettings(); } });
+
+/* ================================================================
+   PWA: generated icon, inline manifest, optional manifest.json + sw.js
+================================================================ */
+function rr(ctx, x, y, w, hh, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + hh, r); ctx.arcTo(x + w, y + hh, x, y + hh, r); ctx.arcTo(x, y + hh, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+function drawLogo(ctx, s) {
+  const g = ctx.createLinearGradient(0, 0, s, s); g.addColorStop(0, '#6d7bff'); g.addColorStop(1, '#a04bf0'); ctx.fillStyle = g; ctx.fillRect(0, 0, s, s);
+  const pad = s * .25, gap = s * .06, cell = (s - pad * 2 - gap * 2) / 3;
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { ctx.fillStyle = i === 1 && j === 1 ? '#ffd166' : 'rgba(255,255,255,.95)'; rr(ctx, pad + j * (cell + gap), pad + i * (cell + gap), cell, cell, cell * .3); ctx.fill(); }
+}
+async function setupPWA() {
+  const mk = n => { const c = document.createElement('canvas'); c.width = c.height = n; drawLogo(c.getContext('2d'), n); return c.toDataURL('image/png'); };
+  const png = mk(512);
+  document.head.append(h('link', {rel:'icon', type:'image/png', href:mk(64)}), h('link', {rel:'apple-touch-icon', href:mk(180)}));
+  if (!/^https?:$/.test(location.protocol)) return;            // PWA features need http(s)
+  const link = h('link', {rel:'manifest'}); document.head.append(link);
+  const exists = async (u, type) => { try { const r = await fetch(u, {method:'HEAD', cache:'no-store'}); return r.ok && (r.headers.get('content-type') || '').includes(type); } catch { return false; } };
+  if (await exists('manifest.json', 'json')) link.href = 'manifest.json';
+  else {
+    const base = location.href.split('#')[0].split('?')[0];
+    const m = {name:db.set.appName, short_name:db.set.appName.slice(0, 12), description:'Android-style launcher for all your websites', start_url:base, scope:new URL('./', base).href,
+      display:'standalone', background_color:'#101015', theme_color:'#4f6bff', icons:[{src:png, sizes:'512x512', type:'image/png', purpose:'any'}]};
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(m)], {type:'application/manifest+json'}));
+  }
+  if ('serviceWorker' in navigator && await exists('sw.js', 'javascript')) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+/* ================================================================
+   Init
+================================================================ */
+applySettings(); tick(); setInterval(tick, 10000); renderAll(); setupPWA();
+})();
+</script>
+</body>
+</html>
